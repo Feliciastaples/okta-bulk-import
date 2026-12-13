@@ -1,10 +1,11 @@
-# Okta Labs: Bulk Import, Groups, and Salesforce SSO
+# Okta Labs: Bulk Import, Groups, Salesforce SSO, and User Lifecycle
 
 ## Goal
 Import 9 fictional users (Hey Arnold characters) for a made-up
 organization, P.S. 118 Digital, into an Okta trial org, organize them
-into groups by department, and use those groups to give users
-single sign-on (SAML) access to Salesforce.
+into groups by department, use those groups to give users
+single sign-on (SAML) access to Salesforce, and walk a user through
+the joiner, mover, and leaver lifecycle.
 
 ## Part 1: Bulk User Import
 1. Prepared a CSV with firstName, lastName, email, login, department,
@@ -129,6 +130,59 @@ separate Salesforce login:
 
 ![SSO success](screenshots/25-salesforce-sso-success.png)
 
+## Part 4: User Lifecycle (Joiner, Mover, Leaver)
+Walked a consultant, Olga Pataki, through the full account lifecycle to
+see how access follows group membership.
+
+### Joiner
+Okta free orgs only allow manually added users to have an email domain
+matching the org creator's, so adding Olga through the Add person form
+failed:
+
+![Domain restriction](screenshots/27-lifecycle-domain-restriction.png)
+
+CSV import accepted the example.com address (as in Part 1), so I
+imported Olga from [olga_pataki.csv](olga_pataki.csv), added her to the
+Sales group, and activated her. Her profile shows the Sales department
+and P.S. 118 Digital as the organization:
+
+![Olga profile](screenshots/28-lifecycle-olga-profile.png)
+![Olga profile, continued](screenshots/28a-lifecycle-olga-profile.png)
+
+Her Applications tab showed Salesforce:
+
+![Sales access](screenshots/29-lifecycle-olga-sales-access.png)
+
+### Mover
+Moved Olga from Sales to Support by changing her department and
+swapping her group membership. Because groups were assigned manually,
+changing the department field did not move her between groups on its
+own; that is what group rules would automate.
+
+![Department change](screenshots/30-lifecycle-olga-department-change.png)
+![Groups after move](screenshots/31-lifecycle-olga-groups-after-move.png)
+
+After the move, Salesforce was still assigned to her. The System Log
+showed why: an "Add user to application membership" event had assigned
+Salesforce to her directly, separate from the Sales group, so leaving
+Sales did not remove it.
+
+![System log](screenshots/32a-lifecycle-olga-logs.png)
+
+I removed the direct assignment, and her Applications tab no longer
+listed Salesforce:
+
+![Access removed](screenshots/33-lifecycle-olga-access-removed.png)
+
+### Leaver
+Activated Olga, then deactivated her account (rather than deleting it)
+to show the offboarding state:
+
+![Active](screenshots/34-lifecycle-olga-active.png)
+![Deactivate](screenshots/35-lifecycle-olga-deactivate.png)
+![Deactivated](screenshots/36-lifecycle-olga-deactivated.png)
+![Deactivation log](screenshots/37-lifecycle-olga-log.png)
+
 ## What I Learned
 - Okta's CSV import accepted standard profile attributes (including
   department and organization) with no errors.
@@ -142,7 +196,14 @@ separate Salesforce login:
   member, which is the basis for access by department.
 - The Okta username has to match the Salesforce username for SSO to
   find the right user.
+- A direct app assignment survives group changes, so a mover can keep
+  old access. Assigning apps only through groups avoids this.
+- Changing a user's department does not change their groups when
+  groups are assigned manually. Group rules would automate it.
+- The System Log shows who changed what and when, which made it easy
+  to find where the extra access came from.
 
 ## Next
+- Group rules (automatic group membership from the department attribute)
 - Okta MFA policy
 - Microsoft Entra ID tenant setup and conditional access
