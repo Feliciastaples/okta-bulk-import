@@ -292,5 +292,4 @@ assignment, with no manual action.
   rules, not an admin, made each change.
 
 ## Next
-- Okta MFA policy
 - Microsoft Entra ID tenant setup and conditional access
