@@ -1,11 +1,12 @@
-# Okta Labs: Bulk Import, Groups, Salesforce SSO, and User Lifecycle
+# Okta Labs: Bulk Import, Groups, Salesforce SSO, User Lifecycle, and Group Rules
 
 ## Goal
 Import 9 fictional users (Hey Arnold characters) for a made-up
 organization, P.S. 118 Digital, into an Okta trial org, organize them
 into groups by department, use those groups to give users
-single sign-on (SAML) access to Salesforce, and walk a user through
-the joiner, mover, and leaver lifecycle.
+single sign-on (SAML) access to Salesforce, walk a user through
+the joiner, mover, and leaver lifecycle, and automate group membership
+with group rules.
 
 ## Part 1: Bulk User Import
 1. Prepared a CSV with firstName, lastName, email, login, department,
@@ -157,7 +158,7 @@ Her Applications tab showed Salesforce:
 Moved Olga from Sales to Support by changing her department and
 swapping her group membership. Because groups were assigned manually,
 changing the department field did not move her between groups on its
-own; that is what group rules would automate.
+own; that is what group rules automate (see Part 5).
 
 ![Department change](screenshots/30-lifecycle-olga-department-change.png)
 ![Groups after move](screenshots/31-lifecycle-olga-groups-after-move.png)
@@ -183,6 +184,84 @@ to show the offboarding state:
 ![Deactivated](screenshots/36-lifecycle-olga-deactivated.png)
 ![Deactivation log](screenshots/37-lifecycle-olga-log.png)
 
+## Part 5: Group Rules
+The mover test in Part 4 showed that changing a department does not
+change group membership when groups are assigned by hand. Group rules
+fix that by assigning users to groups from their `department`
+attribute, so a profile edit is enough to move someone.
+
+### Rules
+Created one rule per group:
+
+| Rule | Condition | Assigns to |
+|---|---|---|
+| Dept-Support | `user.department == "Support"` | Support |
+| Dept-Sales | department equals `Sales` | Sales |
+| Dept-IT | department equals `IT` | IT |
+| Dept-Security | department equals `Security` | Security |
+
+Dept-Support was written in Okta Expression Language and Dept-Sales
+with the basic condition builder. For a single-attribute match the two
+produce the same rule. Rules are saved as inactive, so each one had to
+be activated. I used Preview on the rule form to confirm Dept-Support
+matched Olga before saving.
+
+![Dept-Support rule (Expression Language)](screenshots/38-grouprules-Support-OEL.png)
+![Dept-Sales rule (basic condition)](screenshots/39-grouprules-Sales-basic_condition.png)
+![All four rules active](screenshots/40-grouprules-rules-list-active.png)
+
+### Finding: manual memberships are not rule-managed
+I tried the rules on Olga first. The System Log showed her Support
+membership had been added by hand, and no rule event appeared after
+activation, because the rule found her already in the group. When I
+removed her from Support manually, the Dept-Support rule did not add
+her back, which matches the note on the rule form that a rule will not
+add users to a group they have been manually removed from. Olga was
+the wrong test subject, so I used a new user.
+
+### Test user: Ernie Potts
+Imported Ernie from [ernie_potts.csv](ernie_potts.csv) with
+`department` set to Support and no manual group assignment. His
+Support membership appeared on its own, labeled "Managed by
+Dept-Support", and the log lists Okta System as the actor. The rule
+fired while he was still staged.
+
+![CSV import](screenshots/41-grouprules-ernie-csv-import.png)
+![Rule-managed membership](screenshots/42-grouprules-ernie-groups-rule-managed.png)
+![Rule actor in the log](screenshots/43-grouprules-ernie-logs-rule-actor.png)
+
+I then activated him:
+
+![Activated](screenshots/44-grouprules-ernie-activated.png)
+
+### Mover: Support to Sales
+Changed Ernie's department from Support to Sales. One profile edit by
+an admin was followed, in the same second, by Okta System adding him
+to Sales, removing him from Support, and assigning Salesforce. The
+Salesforce access came from the Sales group assignment from Part 3, so
+it shows as a group assignment, not an individual one.
+
+![Profile after](screenshots/45-grouprules-ernie-profile-after.png)
+![Groups after](screenshots/46-grouprules-ernie-groups-after.png)
+![Salesforce assigned through the group](screenshots/47-grouprules-ernie-salesforce-group-assigned.png)
+![Mover log](screenshots/48-grouprules-ernie-logs-mover.png)
+
+### Mover: Sales back to Support
+Changed the department back to Support. Okta System added him to
+Support, removed him from Sales, and removed his Salesforce
+assignment, with no manual action.
+
+![Salesforce removed automatically](screenshots/49a-grouprules-ernie-salesforce-removed-automatically.png)
+![App removed automatically](screenshots/49b-grouprules-ernie-app-removed-automatically.png)
+![Assigned](screenshots/49c-grouprules-ernie-assigned.png)
+![Revert log](screenshots/50-grouprules-ernie-logs-revert.png)
+
+### Results
+- Group membership and app access now follow the department attribute
+  in both directions with a single profile edit.
+- The log shows Okta System as the actor on every group and app change
+  after the edit, so nothing was done by hand.
+
 ## What I Learned
 - Okta's CSV import accepted standard profile attributes (including
   department and organization) with no errors.
@@ -199,11 +278,19 @@ to show the offboarding state:
 - A direct app assignment survives group changes, so a mover can keep
   old access. Assigning apps only through groups avoids this.
 - Changing a user's department does not change their groups when
-  groups are assigned manually. Group rules would automate it.
+  groups are assigned manually. Group rules automate it.
+- A group rule only manages memberships it created. A manual
+  membership is left alone, and a manual removal stops the rule from
+  re-adding the user.
+- Rule matching is an exact string comparison, so capitalization
+  matters, and Preview on the rule form catches mismatches before
+  activation.
+- Rules run asynchronously. The UI can lag by a minute or more, so
+  refresh before concluding a rule failed.
 - The System Log shows who changed what and when, which made it easy
-  to find where the extra access came from.
+  to find where the extra access came from and to confirm that the
+  rules, not an admin, made each change.
 
 ## Next
-- Group rules (automatic group membership from the department attribute)
 - Okta MFA policy
 - Microsoft Entra ID tenant setup and conditional access
