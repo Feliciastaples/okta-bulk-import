@@ -1,12 +1,13 @@
-# Okta Labs: Bulk Import, Groups, Salesforce SSO, User Lifecycle, and Group Rules
+# Okta Labs: Bulk Import, Groups, Salesforce SSO, User Lifecycle, Group Rules, and MFA
 
 ## Goal
-Import 9 fictional users (Hey Arnold characters) for a made-up
+Import fictional users (Hey Arnold characters) for a made-up
 organization, P.S. 118 Digital, into an Okta trial org, organize them
 into groups by department, use those groups to give users
-single sign-on (SAML) access to Salesforce, walk a user through
-the joiner, mover, and leaver lifecycle, and automate group membership
-with group rules.
+single sign-on (SAML) access to Salesforce, walk users through
+the joiner, mover, and leaver lifecycle, automate group membership
+with group rules, and enforce phishing-resistant multi-factor
+authentication (MFA) for Sales users accessing Salesforce.
 
 ## Part 1: Bulk User Import
 1. Prepared a CSV with firstName, lastName, email, login, department,
@@ -262,6 +263,180 @@ assignment, with no manual action.
 - The log shows Okta System as the actor on every group and app change
   after the edit, so nothing was done by hand.
 
+## Part 6: MFA Enrollment and Authentication Policies
+
+The previous labs established who should have access to Salesforce
+through group membership. This lab adds another layer of security
+by controlling how Sales users must authenticate before accessing
+the application.
+
+### Authenticator Enrollment Policy
+
+Went to Security > Authenticators > Enrollment and created
+a policy named Sales - MFA Enrollment Policy, assigned
+specifically to the Sales group.
+
+Configured Okta Verify as a required authenticator with
+no enrollment grace period.
+
+![Sales authenticator enrollment policy](screenshots/51-mfa-sales-enrollment-policy.png)
+
+Created and activated a rule named Sales - Mandatory MFA
+Enrollment to enforce the enrollment requirements.
+
+![Sales mandatory enrollment rule](screenshots/52-mfa-sales-enrollment-rule.png)
+
+### Application Authentication Policy
+
+Went to Security > Authentication Policies > App sign-in and
+created a dedicated authentication policy named
+Salesforce - MFA Authentication Policy.
+
+![Salesforce authentication policy](screenshots/53-mfa-salesforce-auth-policy.png)
+
+Created a sign-in rule named Sales - Require MFA with the
+following settings:
+
+| Setting | Configuration |
+|---|---|
+| Rule name | Sales - Require MFA |
+| Priority | 1 |
+| Group membership | Sales |
+| Access | Allowed after successful authentication |
+| Authentication | Password + another factor |
+| Phishing resistant | Required |
+| User interaction | Required |
+| Password re-authentication | Every 1 day |
+| Other authenticator re-authentication | Every 1 hour |
+| Status | Enabled |
+
+The Sales rule is evaluated before the default catch-all rule.
+The rule requires a password and an additional phishing-resistant
+factor, such as Okta Verify FastPass or a FIDO2 WebAuthn passkey.
+
+![Sales MFA rule](screenshots/54-mfa-salesforce-auth-rule.png)
+
+Assigned the Salesforce application to the custom authentication
+policy.
+
+![Salesforce policy assignment](screenshots/55-mfa-salesforce-app-assignment.png)
+
+### Test User: Rhonda Lloyd
+
+Used Rhonda from Part 3 to test the new authentication policy.
+She already had Salesforce access through her Sales group
+membership and had previously enrolled in Okta Verify.
+
+Signed in as Rhonda through the Okta End-User Dashboard and
+launched Salesforce.
+
+The System Log showed that the Sales - Require MFA rule was
+evaluated and returned a CHALLENGE outcome.
+
+![MFA policy challenge](screenshots/56-mfa-policy-challenge-logs.png)
+
+After completing authentication, the System Log recorded
+successful MFA and Salesforce SSO events.
+
+![Successful MFA and SSO](screenshots/57-mfa-authentication-success-logs.png)
+
+### System Log Analysis
+
+Expanded the Target section of the successful MFA event to
+inspect Rhonda's identity, authenticator enrollment details,
+authentication method, and verified security properties.
+
+![Expanded System Log event - FastPass authentication details](screenshots/58-mfa-fastpass-verification.png)
+
+| Log field | Value |
+|---|---|
+| Event type | `user.authentication.auth_via_mfa` |
+| Outcome | SUCCESS |
+| Severity | INFO |
+| Authenticator | Okta Verify |
+| Method | FastPass |
+| Operating system | macOS |
+| Device registered | True |
+| Device managed | False |
+| Binding method | LOOPBACK |
+| Factor | SIGNED_NONCE |
+| Key type | PROOF_OF_POSSESSION |
+
+The authenticator enrollment details confirmed three verified
+security properties:
+
+| Verified property | Meaning |
+|---|---|
+| DEVICE_BOUND | Credential is bound to the enrolled device |
+| PHISHING_RESISTANT | Authentication is resistant to phishing attacks |
+| HARDWARE_PROTECTED | Authentication credential is protected by device hardware |
+
+![FastPass verification](screenshots/58-mfa-fastpass-verification.png)
+
+### Authentication Event Timeline
+
+Reviewed the System Log to reconstruct the authentication
+sequence and verify that the custom policy was evaluated
+before Salesforce access was granted.
+
+| Time (System Log display) | Event | Outcome |
+|---|---|---|
+| 22:11:19 | SSO to Okta Dashboard | SUCCESS |
+| 22:11:51 | Salesforce sign-on policy evaluation | CHALLENGE |
+| 22:12:52 | Authentication via MFA using Okta Verify | SUCCESS |
+| 22:12:53 | Verify user identity | SUCCESS |
+| 22:12:53 | Salesforce single sign-on | SUCCESS |
+
+The log also contained UNANSWERED MFA events. These were
+reviewed alongside the successful authentication events
+rather than being treated as evidence of a failed sign-in.
+
+The successful MFA and Salesforce SSO events, together with
+the observed Salesforce login, confirmed that the test user
+completed authentication and gained application access.
+
+### Finding: Enrollment vs. Authentication
+
+Authenticator enrollment policies determine which authenticators
+users must register. Application authentication policies determine
+which authentication requirements users must satisfy before
+accessing an application.
+
+Requiring Okta Verify enrollment alone does not guarantee
+phishing-resistant authentication because Okta Verify also
+supports methods that are not phishing resistant.
+
+The application authentication rule adds the phishing-resistant
+possession factor requirement.
+
+### Finding: Registered vs. Managed Devices
+
+The expanded System Log showed that the MacBook used during
+authentication was registered with Okta but was not managed.
+
+This demonstrates that device registration and device management
+are separate security concepts. A device can be registered
+and used for FastPass authentication without being managed
+by an endpoint management platform.
+
+The configured application rule did not require a managed
+device, so this device was able to satisfy the authentication
+requirements.
+
+### Results
+
+- Configured a group-specific MFA enrollment policy for Sales users.
+- Configured application-level MFA requirements for Salesforce.
+- Required phishing-resistant authentication and user interaction.
+- Configured separate password and additional authenticator
+  re-authentication frequencies.
+- Observed the custom Sales rule triggering an MFA challenge.
+- Successfully authenticated using Okta FastPass.
+- Verified device-bound, phishing-resistant, and hardware-protected
+  authentication properties through the System Log.
+- Reconstructed the authentication sequence using security events.
+- Confirmed successful Salesforce SSO following MFA authentication.
+
 ## What I Learned
 - Okta's CSV import accepted standard profile attributes (including
   department and organization) with no errors.
@@ -274,7 +449,7 @@ assignment, with no manual action.
 - Assigning an app to a group is what makes the tile appear for each
   member, which is the basis for access by department.
 - The Okta username has to match the Salesforce username for SSO to
-  find the right user.
+  find the right user in this configuration.
 - A direct app assignment survives group changes, so a mover can keep
   old access. Assigning apps only through groups avoids this.
 - Changing a user's department does not change their groups when
@@ -290,6 +465,26 @@ assignment, with no manual action.
 - The System Log shows who changed what and when, which made it easy
   to find where the extra access came from and to confirm that the
   rules, not an admin, made each change.
+- Authenticator enrollment policies and application authentication
+  policies serve different purposes.
+- Okta Verify enrollment alone does not guarantee phishing-resistant
+  authentication.
+- Application authentication rules are evaluated in priority order.
+- Password and additional authenticator re-authentication frequencies
+  can be configured separately.
+- The System Log can distinguish between authentication challenges,
+  successful MFA events, and successful application SSO.
+- Expanded System Log events provide authentication methods, device
+  information, network context, and verified security properties.
+- A registered device is not necessarily a managed device.
+- FastPass authentication can provide device-bound,
+  phishing-resistant, and hardware-protected credentials.
+- Individual authentication events should be correlated with
+  surrounding events before drawing conclusions about an incident.
 
 ## Next
-- Microsoft Entra ID tenant setup and conditional access
+- Risk-Based Authentication and Adaptive MFA
+- Delegated Administration and Role-Based Access Control (RBAC)
+- Account Recovery and Authenticator Reset
+- Session Management and Global Session Policies
+- Access Revocation and Identity Security Auditing
