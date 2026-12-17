@@ -1,13 +1,14 @@
-# Okta Labs: Bulk Import, Groups, Salesforce SSO, User Lifecycle, Group Rules, and MFA
+# Okta Labs: Bulk Import, Groups, Salesforce SSO, User Lifecycle, Group Rules, MFA, and Delegated Admin
 
 ## Goal
-Import fictional users (Hey Arnold characters) for a made-up
-organization, P.S. 118 Digital, into an Okta trial org, organize them
-into groups by department, use those groups to give users
-single sign-on (SAML) access to Salesforce, walk users through
-the joiner, mover, and leaver lifecycle, automate group membership
-with group rules, and enforce phishing-resistant multi-factor
-authentication (MFA) for Sales users accessing Salesforce.
+Import fictional users (Hey Arnold characters) for a fictional
+company, P.S. 118 Digital, into an Okta trial org and put them in
+groups by department. Use the groups to give users single sign-on
+(SAML) access to Salesforce, walk a user through the joiner, mover,
+and leaver lifecycle, and automate group membership with group rules.
+Then require phishing-resistant multi-factor authentication (MFA) for
+Sales users in Salesforce, and set up delegated admin access with a
+custom role.
 
 ## Part 1: Bulk User Import
 1. Prepared a CSV with firstName, lastName, email, login, department,
@@ -71,8 +72,8 @@ Security, and Sales.
 ![Sales group](screenshots/15-group-sales.png)
 
 ## Part 3: Salesforce SSO (SAML 2.0)
-Connected Okta to a Salesforce Developer Edition org so that members
-of the Sales group can sign in to Salesforce through Okta.
+Connected Okta to a Salesforce Developer Edition org so members of the
+Sales group can sign in to Salesforce through Okta.
 
 1. **Salesforce side:** confirmed My Domain was deployed (required for
    SAML SSO).
@@ -105,7 +106,7 @@ of the Sales group can sign in to Salesforce through Okta.
 
 6. **Group-based access:** assigned the Sales group to the Okta
    Salesforce app, so access follows group membership instead of being
-   granted user by user.
+   given user by user.
 
    ![Group assignment](screenshots/24-okta-group-app-assignment.png)
 
@@ -122,7 +123,7 @@ of the Sales group can sign in to Salesforce through Okta.
    ![Okta Verify enrollment](screenshots/24d-okta-verify-enrollment.png)
 
 ### Results
-Signed in to Okta as Rhonda. The Salesforce tile appeared on her
+Signed in to Okta as Rhonda. The Salesforce tile showed up on her
 dashboard because she is in the Sales group.
 
 ![Okta dashboard](screenshots/24e-okta-end-user-dashboard.png)
@@ -133,12 +134,12 @@ separate Salesforce login:
 ![SSO success](screenshots/25-salesforce-sso-success.png)
 
 ## Part 4: User Lifecycle (Joiner, Mover, Leaver)
-Walked a consultant, Olga Pataki, through the full account lifecycle to
+Took a consultant, Olga Pataki, through the full account lifecycle to
 see how access follows group membership.
 
 ### Joiner
-Okta free orgs only allow manually added users to have an email domain
-matching the org creator's, so adding Olga through the Add person form
+Okta free orgs only let manually added users have an email domain that
+matches the org creator's, so adding Olga with the Add person form
 failed:
 
 ![Domain restriction](screenshots/27-lifecycle-domain-restriction.png)
@@ -157,9 +158,9 @@ Her Applications tab showed Salesforce:
 
 ### Mover
 Moved Olga from Sales to Support by changing her department and
-swapping her group membership. Because groups were assigned manually,
+swapping her group membership. Groups were assigned by hand, so
 changing the department field did not move her between groups on its
-own; that is what group rules automate (see Part 5).
+own. Group rules do that (see Part 5).
 
 ![Department change](screenshots/30-lifecycle-olga-department-change.png)
 ![Groups after move](screenshots/31-lifecycle-olga-groups-after-move.png)
@@ -177,7 +178,7 @@ listed Salesforce:
 ![Access removed](screenshots/33-lifecycle-olga-access-removed.png)
 
 ### Leaver
-Activated Olga, then deactivated her account (rather than deleting it)
+Activated Olga, then deactivated her account (instead of deleting it)
 to show the offboarding state:
 
 ![Active](screenshots/34-lifecycle-olga-active.png)
@@ -188,7 +189,7 @@ to show the offboarding state:
 ## Part 5: Group Rules
 The mover test in Part 4 showed that changing a department does not
 change group membership when groups are assigned by hand. Group rules
-fix that by assigning users to groups from their `department`
+fix that by putting users in groups based on their `department`
 attribute, so a profile edit is enough to move someone.
 
 ### Rules
@@ -203,8 +204,8 @@ Created one rule per group:
 
 Dept-Support was written in Okta Expression Language and Dept-Sales
 with the basic condition builder. For a single-attribute match the two
-produce the same rule. Rules are saved as inactive, so each one had to
-be activated. I used Preview on the rule form to confirm Dept-Support
+give the same rule. Rules are saved as inactive, so each one had to be
+activated. I used Preview on the rule form to confirm Dept-Support
 matched Olga before saving.
 
 ![Dept-Support rule (Expression Language)](screenshots/38-grouprules-Support-OEL.png)
@@ -213,17 +214,17 @@ matched Olga before saving.
 
 ### Finding: manual memberships are not rule-managed
 I tried the rules on Olga first. The System Log showed her Support
-membership had been added by hand, and no rule event appeared after
-activation, because the rule found her already in the group. When I
+membership had been added by hand, and no rule event showed up after
+activation because the rule found her already in the group. When I
 removed her from Support manually, the Dept-Support rule did not add
-her back, which matches the note on the rule form that a rule will not
-add users to a group they have been manually removed from. Olga was
-the wrong test subject, so I used a new user.
+her back. This matches the note on the rule form that a rule will not
+add users to a group they were manually removed from. Olga was the
+wrong test subject, so I used a new user.
 
 ### Test user: Ernie Potts
 Imported Ernie from [ernie_potts.csv](ernie_potts.csv) with
 `department` set to Support and no manual group assignment. His
-Support membership appeared on its own, labeled "Managed by
+Support membership showed up on its own, labeled "Managed by
 Dept-Support", and the log lists Okta System as the actor. The rule
 fired while he was still staged.
 
@@ -231,16 +232,16 @@ fired while he was still staged.
 ![Rule-managed membership](screenshots/42-grouprules-ernie-groups-rule-managed.png)
 ![Rule actor in the log](screenshots/43-grouprules-ernie-logs-rule-actor.png)
 
-I then activated him:
+Then activated him:
 
 ![Activated](screenshots/44-grouprules-ernie-activated.png)
 
 ### Mover: Support to Sales
-Changed Ernie's department from Support to Sales. One profile edit by
-an admin was followed, in the same second, by Okta System adding him
-to Sales, removing him from Support, and assigning Salesforce. The
+Changed Ernie's department from Support to Sales. After one profile
+edit by an admin, Okta System added him to Sales, removed him from
+Support, and assigned Salesforce, all in the same second. The
 Salesforce access came from the Sales group assignment from Part 3, so
-it shows as a group assignment, not an individual one.
+it shows as a group assignment and not an individual one.
 
 ![Profile after](screenshots/45-grouprules-ernie-profile-after.png)
 ![Groups after](screenshots/46-grouprules-ernie-groups-after.png)
@@ -259,43 +260,33 @@ assignment, with no manual action.
 
 ### Results
 - Group membership and app access now follow the department attribute
-  in both directions with a single profile edit.
+  in both directions with one profile edit.
 - The log shows Okta System as the actor on every group and app change
   after the edit, so nothing was done by hand.
 
 ## Part 6: MFA Enrollment and Authentication Policies
-
-The previous labs established who should have access to Salesforce
-through group membership. This lab adds another layer of security
-by controlling how Sales users must authenticate before accessing
-the application.
+The earlier parts controlled who gets Salesforce access through group
+membership. This part controls how Sales users have to sign in to get
+to it.
 
 ### Authenticator Enrollment Policy
-
-Went to Security > Authenticators > Enrollment and created
-a policy named Sales - MFA Enrollment Policy, assigned
-specifically to the Sales group.
-
-Configured Okta Verify as a required authenticator with
-no enrollment grace period.
+Went to Security > Authenticators > Enrollment and created a policy
+named Sales - MFA Enrollment Policy for the Sales group. Okta Verify is
+required, with no enrollment grace period.
 
 ![Sales authenticator enrollment policy](screenshots/51-mfa-sales-enrollment-policy.png)
 
-Created and activated a rule named Sales - Mandatory MFA
-Enrollment to enforce the enrollment requirements.
+Created and activated a rule named Sales - Mandatory MFA Enrollment.
 
 ![Sales mandatory enrollment rule](screenshots/52-mfa-sales-enrollment-rule.png)
 
 ### Application Authentication Policy
-
-Went to Security > Authentication Policies > App sign-in and
-created a dedicated authentication policy named
-Salesforce - MFA Authentication Policy.
+Went to Security > Authentication Policies > App sign-in and created a
+policy named Salesforce - MFA Authentication Policy.
 
 ![Salesforce authentication policy](screenshots/53-mfa-salesforce-auth-policy.png)
 
-Created a sign-in rule named Sales - Require MFA with the
-following settings:
+Created a sign-in rule named Sales - Require MFA with these settings:
 
 | Setting | Configuration |
 |---|---|
@@ -310,41 +301,34 @@ following settings:
 | Other authenticator re-authentication | Every 1 hour |
 | Status | Enabled |
 
-The Sales rule is evaluated before the default catch-all rule.
-The rule requires a password and an additional phishing-resistant
-factor, such as Okta Verify FastPass or a FIDO2 WebAuthn passkey.
+The Sales rule runs before the default catch-all rule. It needs a
+password plus a phishing-resistant factor, like Okta Verify FastPass
+or a FIDO2 WebAuthn passkey.
 
 ![Sales MFA rule](screenshots/54-mfa-salesforce-auth-rule.png)
 
-Assigned the Salesforce application to the custom authentication
-policy.
+Assigned the Salesforce app to this policy.
 
 ![Salesforce policy assignment](screenshots/55-mfa-salesforce-app-assignment.png)
 
 ### Test User: Rhonda Lloyd
+Tested with Rhonda from Part 3. She already had Salesforce through the
+Sales group and had enrolled in Okta Verify.
 
-Used Rhonda from Part 3 to test the new authentication policy.
-She already had Salesforce access through her Sales group
-membership and had previously enrolled in Okta Verify.
-
-Signed in as Rhonda through the Okta End-User Dashboard and
-launched Salesforce.
-
-The System Log showed that the Sales - Require MFA rule was
-evaluated and returned a CHALLENGE outcome.
+Signed in as Rhonda on the Okta dashboard and launched Salesforce. The
+System Log showed the Sales - Require MFA rule was evaluated and
+returned a CHALLENGE.
 
 ![MFA policy challenge](screenshots/56-mfa-policy-challenge-logs.png)
 
-After completing authentication, the System Log recorded
-successful MFA and Salesforce SSO events.
+After she finished MFA, the log showed a successful MFA event and a
+successful Salesforce SSO event.
 
 ![Successful MFA and SSO](screenshots/57-mfa-authentication-success-logs.png)
 
 ### System Log Analysis
-
-Expanded the Target section of the successful MFA event to
-inspect Rhonda's identity, authenticator enrollment details,
-authentication method, and verified security properties.
+Opened the successful MFA event and expanded the Target section to look
+at Rhonda's authentication details.
 
 ![Expanded System Log event - FastPass authentication details](screenshots/58-mfa-fastpass-verification.png)
 
@@ -362,22 +346,17 @@ authentication method, and verified security properties.
 | Factor | SIGNED_NONCE |
 | Key type | PROOF_OF_POSSESSION |
 
-The authenticator enrollment details confirmed three verified
-security properties:
+The enrollment details showed three verified properties:
 
 | Verified property | Meaning |
 |---|---|
-| DEVICE_BOUND | Credential is bound to the enrolled device |
-| PHISHING_RESISTANT | Authentication is resistant to phishing attacks |
-| HARDWARE_PROTECTED | Authentication credential is protected by device hardware |
-
-![FastPass verification](screenshots/58-mfa-fastpass-verification.png)
+| DEVICE_BOUND | Credential is tied to the enrolled device |
+| PHISHING_RESISTANT | Sign-in resists phishing |
+| HARDWARE_PROTECTED | Credential is protected by device hardware |
 
 ### Authentication Event Timeline
-
-Reviewed the System Log to reconstruct the authentication
-sequence and verify that the custom policy was evaluated
-before Salesforce access was granted.
+Put the log events in order to confirm the policy was checked before
+Salesforce access was given:
 
 | Time (System Log display) | Event | Outcome |
 |---|---|---|
@@ -387,55 +366,185 @@ before Salesforce access was granted.
 | 22:12:53 | Verify user identity | SUCCESS |
 | 22:12:53 | Salesforce single sign-on | SUCCESS |
 
-The log also contained UNANSWERED MFA events. These were
-reviewed alongside the successful authentication events
-rather than being treated as evidence of a failed sign-in.
-
-The successful MFA and Salesforce SSO events, together with
-the observed Salesforce login, confirmed that the test user
-completed authentication and gained application access.
+The log also had some UNANSWERED MFA events. I read them alongside the
+successful events and did not treat them as a failed sign-in. The
+successful MFA and Salesforce SSO events match the Salesforce login I
+saw work.
 
 ### Finding: Enrollment vs. Authentication
-
-Authenticator enrollment policies determine which authenticators
-users must register. Application authentication policies determine
-which authentication requirements users must satisfy before
-accessing an application.
-
-Requiring Okta Verify enrollment alone does not guarantee
-phishing-resistant authentication because Okta Verify also
-supports methods that are not phishing resistant.
-
-The application authentication rule adds the phishing-resistant
-possession factor requirement.
+Enrollment policies decide which authenticators users have to set up.
+Application authentication policies decide what users have to do to
+sign in to an app. Requiring Okta Verify enrollment does not make
+sign-in phishing resistant, because Okta Verify also has methods that
+are not. The app rule is what adds the phishing-resistant requirement.
 
 ### Finding: Registered vs. Managed Devices
-
-The expanded System Log showed that the MacBook used during
-authentication was registered with Okta but was not managed.
-
-This demonstrates that device registration and device management
-are separate security concepts. A device can be registered
-and used for FastPass authentication without being managed
-by an endpoint management platform.
-
-The configured application rule did not require a managed
-device, so this device was able to satisfy the authentication
-requirements.
+The log showed the MacBook was registered with Okta but not managed.
+These are different things. A device can be registered and used for
+FastPass without being managed by an endpoint management tool. My rule
+did not require a managed device, so this one met the requirements.
 
 ### Results
+- Set up an MFA enrollment policy for Sales users.
+- Set up an MFA requirement for Salesforce with phishing-resistant
+  authentication and separate re-authentication times for the password
+  and other authenticators.
+- Saw the Sales rule trigger an MFA challenge.
+- Signed in with Okta FastPass and confirmed in the log that it was
+  device-bound, phishing-resistant, and hardware-protected.
+- Used the log events to confirm the MFA step happened before
+  Salesforce SSO.
 
-- Configured a group-specific MFA enrollment policy for Sales users.
-- Configured application-level MFA requirements for Salesforce.
-- Required phishing-resistant authentication and user interaction.
-- Configured separate password and additional authenticator
-  re-authentication frequencies.
-- Observed the custom Sales rule triggering an MFA challenge.
-- Successfully authenticated using Okta FastPass.
-- Verified device-bound, phishing-resistant, and hardware-protected
-  authentication properties through the System Log.
-- Reconstructed the authentication sequence using security events.
-- Confirmed successful Salesforce SSO following MFA authentication.
+## Part 7: Delegated Administration and RBAC
+Gave a help desk user the ability to reset passwords and unlock
+accounts for Sales users only, without making him a broad admin. This
+used a custom admin role, a resource set, and a group to hold the
+assignment.
+
+### Setup
+
+| Item | Name | What it does |
+|---|---|---|
+| Custom role | Sales Help Desk | Sets what the admin can do |
+| Resource set | Sales Users | Limits the role to the Sales group and its users |
+| Admin group | Sales Help Desk Admins | Holds the role assignment |
+| Delegate | Gerald Johanssen | Support user, only member of the admin group |
+| In-scope user | Rhonda Lloyd | Sales user, used for the positive test |
+| Out-of-scope user | Ernie Potts | In Support after Part 5, used for the negative test |
+
+### Step 1: Custom role
+Went to Security > Administrators > Roles > Create new role and made a
+role named Sales Help Desk with only the permissions a help desk needs:
+
+| Category | Permission |
+|---|---|
+| User permissions | Unlock users |
+| User permissions | View users and their details |
+| User permissions | Reset users' passwords |
+| Group permissions | View groups and their details |
+
+No permissions for editing profiles, managing groups, apps, or
+policies.
+
+![Sales Help Desk role permissions](screenshots/59-rbac-custom-role-permissions.png)
+
+### Step 2: Resource set
+Went to the Resources tab and made a resource set named Sales Users.
+
+| Setting | Configuration |
+|---|---|
+| Resource set name | Sales Users |
+| Resource: Users | Sales |
+| Resource: Groups | Sales |
+
+Left out the other resource types (Applications, Workflows, Hooks,
+Authorization servers, Identity and Access Management) because the
+role has no permissions for them.
+
+![Sales Users resource set](screenshots/60-rbac-resource-set.png)
+
+### Step 3: Admin group
+Went to Directory > Groups > Add group and made Sales Help Desk Admins,
+then added Gerald as the only member. I used a group so access can be
+added or removed by changing membership.
+
+![Sales Help Desk Admins group](screenshots/61-rbac-admin-group.png)
+
+### Step 4: Assign the role to the group
+Went to Security > Administrators > Admins > Add administrator and
+picked the group, the role, and the resource set:
+
+| Setting | Configuration |
+|---|---|
+| Admin | Sales Help Desk Admins (group) |
+| Role | Sales Help Desk |
+| Resource set | Sales Users |
+
+Gerald now shows in the Admins tab with the Sales Help Desk role. The
+group icon next to his name means he gets it through the group, not
+directly.
+
+![Gerald's inherited role assignment](screenshots/62-rbac-binding.png)
+
+### Problem: resource set missing from the dropdown
+When making the assignment, the Resource set dropdown only listed the
+built-in Workflows Resource Set. My Sales Users set was not saved yet.
+Adding resources in the side panel does not save the set, so I had to
+click Create on the set itself. After that it showed up. The Workflows
+Resource Set is built in and can't be used with a custom role.
+
+### Step 5: Test as the delegate
+Signed in as Gerald in a private browser window.
+
+| Test | Expected | Result |
+|---|---|---|
+| Reset password for Rhonda Lloyd (Sales) | Allowed | Worked. Okta showed "Password reset. User is now in one-time password mode." |
+| Find Ernie Potts (Support) | Not visible | Ernie was not in Gerald's user list, and searching the Sales group for him returned no results |
+| Edit the Sales group | Blocked | Okta showed "You don't have permission to edit this group" and Assign people was disabled |
+| View Sales group members | Allowed (read-only) | Gerald could see the three Sales members |
+
+Positive test, Rhonda's profile after the reset:
+
+![Delegate password reset succeeded](screenshots/63a-rbac-delegate-success.png)
+
+Gerald's People list showed 4 users: himself and the three Sales users,
+not the whole org.
+
+![Delegate scoped user list](screenshots/63-rbac-delegate-scoped-user-list.png)
+
+The Sales group page is read-only for Gerald:
+
+![Sales group read-only for delegate](screenshots/64-rbac-delegate-group-read-only.png)
+
+Searching the Sales group for Ernie, who moved to Support in Part 5,
+returns nothing:
+
+![Ernie not found in Sales group](screenshots/64a-rbac-delegate-ernie-not-found.png)
+
+### Step 6: Audit trail
+Went to Reports > System Log and found the password reset event. It
+shows Gerald Johanssen as the actor, Rhonda Lloyd as the target, and
+SUCCESS.
+
+![System Log password reset event](screenshots/65-rbac-system-log.png)
+
+Then requested the Admin role assignments report from Reports >
+Reports > Administrator reports. Okta emails this report instead of
+showing it on screen. It shows how Gerald got the access:
+
+| Field | Value |
+|---|---|
+| Resource set | Sales Users |
+| Role | Sales Help Desk |
+| Admin | Gerald Johanssen |
+| Role assigned to | group: Sales Help Desk Admins |
+
+The report times are in UTC, so they can differ from the local times in
+the System Log.
+
+![Admin role assignments report](screenshots/66-rbac-assignment-report.png)
+
+### Step 7: Revoke access
+Went to Security > Administrators > Admins, switched View by assignee
+to Groups, and deleted the admin assignment for Sales Help Desk Admins.
+Gerald disappeared from the Admins list. After signing out and back in,
+he landed on the regular end-user My Apps dashboard with no Admin
+Console access.
+
+![Delete confirmation for the group's admin assignment](screenshots/67-rbac-binding-removed.png)
+![Delegate access revoked](screenshots/68-rbac-delegate-access-revoked.png)
+
+### Results
+- Gerald could reset passwords, unlock accounts, and view the Sales
+  group, and nothing else.
+- He could not edit the Sales group.
+- Ernie was out of Gerald's view because he left the Sales group in
+  Part 5. I did not change the role or resource set for that.
+- The System Log and the assignment report show who did what and how
+  the access was given.
+- Removing the group's assignment removed Gerald's admin access.
+- Not tested: reset and unlock for the two Staged Sales users (Harold
+  and Sid), and removing one member from the admin group.
 
 ## What I Learned
 - Okta's CSV import accepted standard profile attributes (including
@@ -446,7 +555,7 @@ requirements.
 - Salesforce would not accept Okta's metadata URL directly (it only
   fetches from registered remote sites), so the metadata had to be
   handled another way.
-- Assigning an app to a group is what makes the tile appear for each
+- Assigning an app to a group is what makes the tile show up for each
   member, which is the basis for access by department.
 - The Okta username has to match the Salesforce username for SSO to
   find the right user in this configuration.
@@ -456,35 +565,46 @@ requirements.
   groups are assigned manually. Group rules automate it.
 - A group rule only manages memberships it created. A manual
   membership is left alone, and a manual removal stops the rule from
-  re-adding the user.
+  adding the user back.
 - Rule matching is an exact string comparison, so capitalization
   matters, and Preview on the rule form catches mismatches before
   activation.
 - Rules run asynchronously. The UI can lag by a minute or more, so
-  refresh before concluding a rule failed.
+  refresh before deciding a rule failed.
 - The System Log shows who changed what and when, which made it easy
-  to find where the extra access came from and to confirm that the
-  rules, not an admin, made each change.
-- Authenticator enrollment policies and application authentication
-  policies serve different purposes.
+  to find where extra access came from and to confirm that the rules,
+  not an admin, made each change.
+- Enrollment policies and application authentication policies do
+  different jobs.
 - Okta Verify enrollment alone does not guarantee phishing-resistant
-  authentication.
-- Application authentication rules are evaluated in priority order.
-- Password and additional authenticator re-authentication frequencies
-  can be configured separately.
-- The System Log can distinguish between authentication challenges,
-  successful MFA events, and successful application SSO.
-- Expanded System Log events provide authentication methods, device
-  information, network context, and verified security properties.
-- A registered device is not necessarily a managed device.
-- FastPass authentication can provide device-bound,
-  phishing-resistant, and hardware-protected credentials.
-- Individual authentication events should be correlated with
-  surrounding events before drawing conclusions about an incident.
+  sign-in.
+- Application sign-in rules run in priority order.
+- Password and other authenticator re-authentication times can be set
+  separately.
+- The System Log shows challenges, successful MFA, and successful app
+  SSO as separate events.
+- Expanded log events show the authentication method, device info, and
+  verified security properties.
+- A registered device is not always a managed device.
+- FastPass gives device-bound, phishing-resistant, and
+  hardware-protected sign-in.
+- Look at the events around the one you care about before drawing
+  conclusions.
+- A custom admin role only has the permissions picked for it, and a
+  resource set limits what it applies to. Neither does anything until
+  they are assigned to an admin.
+- Assigning the role to a group means admin access follows group
+  membership.
+- A delegate's reach follows group membership. Ernie dropped out of
+  Gerald's view as soon as he left Sales.
+- A resource set has to be saved on its own page before it shows up
+  when assigning a role.
+- A role assigned through a group can't be edited from the user's row.
+  It has to be changed from the Groups view.
+- The admin role assignments report is emailed, not shown on screen.
 
 ## Next
 - Risk-Based Authentication and Adaptive MFA
-- Delegated Administration and Role-Based Access Control (RBAC)
 - Account Recovery and Authenticator Reset
 - Session Management and Global Session Policies
 - Access Revocation and Identity Security Auditing
