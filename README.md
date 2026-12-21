@@ -1,4 +1,4 @@
-# Okta Labs: Bulk Import, Groups, Salesforce SSO, User Lifecycle, Group Rules, MFA, and Delegated Admin
+# Okta Labs: Bulk Import, Groups, Salesforce SSO, User Lifecycle, Group Rules, MFA, Delegated Admin, and Session Management
 
 ## Goal
 Import fictional users (Hey Arnold characters) for a fictional
@@ -7,8 +7,9 @@ groups by department. Use the groups to give users single sign-on
 (SAML) access to Salesforce, walk a user through the joiner, mover,
 and leaver lifecycle, and automate group membership with group rules.
 Then require phishing-resistant multi-factor authentication (MFA) for
-Sales users in Salesforce, and set up delegated admin access with a
-custom role.
+Sales users in Salesforce, set up delegated admin access with a
+custom role, and shorten the session length for Sales users with a
+global session policy.
 
 ## Part 1: Bulk User Import
 1. Prepared a CSV with firstName, lastName, email, login, department,
@@ -496,6 +497,8 @@ The Sales group page is read-only for Gerald:
 
 ![Sales group read-only for delegate](screenshots/64-rbac-delegate-group-read-only.png)
 
+![Edit blocked for delegate](screenshots/63b-rbac-delegate-edit-blocked.png)
+
 Searching the Sales group for Ernie, who moved to Support in Part 5,
 returns nothing:
 
@@ -545,6 +548,63 @@ Console access.
 - Removing the group's assignment removed Gerald's admin access.
 - Not tested: reset and unlock for the two Staged Sales users (Harold
   and Sid), and removing one member from the admin group.
+
+## Part 8: Session Management and Global Session Policies
+Global session policies control how long an Okta session lasts after
+sign-in. This lab gave one group a much shorter session than everyone
+else and tested that it was enforced.
+
+### Baseline
+The Default Policy applies to Everyone, and its Default Rule allows a
+maximum idle time of 2 hours and a session lifetime of 1 day, with
+cookies not persisting across browser sessions. I left it unchanged
+because it also covers admin sign-in.
+
+![Default policy](screenshots/69-sessions-default-policy.png)
+![Default rule settings](screenshots/70-sessions-default-rule-settings.png)
+
+### Policy for the Sales group
+Group scoping is set on the policy, not on the rule. A rule added to
+the Default Policy has no group condition and would have applied to
+everyone, so I created a separate policy assigned to the Sales group
+with one rule. The idle time can be set in minutes, hours, or days.
+
+| Setting | Default Policy | Sales-Session-Policy |
+|---|---|---|
+| Assigned to | Everyone | Sales |
+| Maximum idle time | 2 hours | 5 minutes |
+| Maximum session lifetime | 1 day | 30 minutes |
+| Cookies persist across browser sessions | Disabled | Disabled |
+
+Policies are evaluated top to bottom, so the Sales policy has to sit
+above the Default Policy. It is priority 1 and the Default Policy is
+priority 2.
+
+![Idle time units](screenshots/71-sessions-idle-time-units.png)
+![Sales rule, conditions](screenshots/72-sessions-sales-rule-settings.png)
+![Sales rule, session settings](screenshots/72a-sessions-sales-rule-settings.png)
+![Policy order](screenshots/73-sessions-policy-order.png)
+
+### Test
+Signed in as Rhonda Lloyd (Sales) in an incognito window and left the
+tab untouched. She signed in at about 6:55 PM, and the dashboard was
+open at 6:57 PM. At 7:02 PM the tab showed the sign-in page again, so
+her session had ended by about 6 minutes after sign-in, consistent
+with the 5-minute idle limit.
+
+![Signed in](screenshots/74-sessions-rhonda-signed-in.png)
+![Signed out after idle timeout](screenshots/75-sessions-idle-timeout.png)
+
+### Limits of this test
+- The System Log shows the sign-in but no event for the idle expiry,
+  so the timeout is shown by the screenshots and timestamps, not by a
+  log entry.
+- I didn't test the browser-close behavior or compare against an admin
+  session, so I'm claiming only that the Sales policy ended Rhonda's
+  idle session.
+- The Okta Verify prompt at sign-in comes from an authentication
+  policy, not from the session policy. The Sales session rule has MFA
+  set to Not required.
 
 ## What I Learned
 - Okta's CSV import accepted standard profile attributes (including
@@ -602,9 +662,13 @@ Console access.
 - A role assigned through a group can't be edited from the user's row.
   It has to be changed from the Groups view.
 - The admin role assignments report is emailed, not shown on screen.
+- Session timeouts are scoped on the policy, not the rule, so a
+  group-specific session needs its own policy assigned to that group.
+- Global session policies are evaluated in order, and the Default
+  Policy is the catch-all, so a custom policy has to sit above it.
+- An idle-timeout expiry isn't written to the System Log, so the
+  evidence for it is the timestamps and screenshots.
 
 ## Next
-- Risk-Based Authentication and Adaptive MFA
-- Account Recovery and Authenticator Reset
-- Session Management and Global Session Policies
-- Access Revocation and Identity Security Auditing
+- Microsoft Entra ID tenant setup and conditional access
+- Linux administration labs
